@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Home Alarm � STM32 Control Panel</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Top Navigation / Status Header -->
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1>Smart Home Alarm System</h1>
+                    <p class="subtitle">STM32L476RGT6 + ESP-01 Telemetry &amp; Control Dashboard</p>
+                </div>
+            </div>
+
+            <div class="topbar-controls">
+                <!-- Mode Switcher: Demo vs Live -->
+                <div class="mode-switch" role="group" aria-label="Operation Mode">
+                    <button id="btn-mode-demo" class="mode-btn active" type="button">Demo Mode</button>
+                    <button id="btn-mode-live" class="mode-btn" type="button">Live Hardware</button>
+                </div>
+
+                <!-- Hardware Online Status -->
+                <div id="device-badge" class="status-pill online">
+                    <span class="pulse-dot"></span>
+                    <span id="device-badge-text">STM32 ONLINE</span>
+                </div>
+
+                <!-- Live API Settings Trigger -->
+                <button id="btn-open-settings" class="icon-btn" type="button" title="Live Backend Settings" aria-label="Live Backend Settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Active Alarm Banner -->
+        <section id="alarm-banner" class="alarm-banner hidden" role="alert">
+            <div class="alarm-banner-info">
+                <span class="alarm-icon">!</span>
+                <div>
+                    <strong>SECURITY BREACH DETECTED</strong>
+                    <p id="alarm-banner-detail">Triggered by sensor zone.</p>
+                </div>
+            </div>
+            <button id="btn-reset-alarm" class="btn btn-light" type="button">Acknowledge &amp; Reset Alarm</button>
+        </section>
+
+        <!-- Connection Error Banner (Live Mode only) -->
+        <section id="error-banner" class="error-banner hidden" role="status">
+            <span id="error-banner-text">Cannot reach backend server.</span>
+            <button id="btn-error-settings" class="btn btn-sm" type="button">Configure URL</button>
+        </section>
+
+        <!-- Main Dashboard Grid -->
+        <main class="dashboard-grid">
+            <!-- Interactive 2-Room Floor Plan -->
+            <section class="card floorplan-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Interactive Mini-Home Floor Plan</h2>
+                        <p id="floorplan-hint" class="card-subtitle">
+                            Demo Mode: Click Room 1, Room 2, or the inter-room door to simulate physical sensors.
+                        </p>
+                    </div>
+                    <span id="system-state-chip" class="state-chip disarmed">DISARMED</span>
+                </div>
+
+                <div class="floorplan-wrapper">
+                    <svg id="house-svg" viewBox="0 0 760 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-room house floor plan with PIR sensors and inter-room magnetic door">
+                        <defs>
+                            <pattern id="floor-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="1" />
+                            </pattern>
+                            <radialGradient id="pir1-grad" cx="0%" cy="0%" r="100%">
+                                <stop offset="0%" stop-color="var(--pir1-color, #38bdf8)" stop-opacity="0.45" />
+                                <stop offset="100%" stop-color="var(--pir1-color, #38bdf8)" stop-opacity="0.04" />
+                            </radialGradient>
+                            <radialGradient id="pir2-grad" cx="100%" cy="0%" r="100%">
+                                <stop offset="0%" stop-color="var(--pir2-color, #38bdf8)" stop-opacity="0.45" />
+                                <stop offset="100%" stop-color="var(--pir2-color, #38bdf8)" stop-opacity="0.04" />
+                            </radialGradient>
+                        </defs>
+
+                        <!-- House Floor Base -->
+                        <rect x="40" y="40" width="680" height="320" rx="8" fill="#0f172a" />
+                        <rect x="40" y="40" width="680" height="320" rx="8" fill="url(#floor-grid)" />
+
+                        <!-- ROOM 1 Interactive Zone -->
+                        <g id="zone-room1" class="room-zone" data-zone="pir1" tabindex="0" role="button" aria-label="Room 1 PIR 1 Sensor">
+                            <rect id="room1-bg" class="room-bg" x="45" y="45" width="330" height="310" rx="4" />
+                            <!-- PIR 1 Detection Cone -->
+                            <path id="pir1-cone" class="pir-cone" d="M 62 62 L 320 115 A 265 265 0 0 1 135 320 Z" fill="url(#pir1-grad)" />
+                            <!-- PIR 1 Hardware Sensor Icon -->
+                            <g class="sensor-node" transform="translate(62, 62)">
+                                <circle class="sensor-ring" r="16" />
+                                <circle class="sensor-core" r="7" />
+                            </g>
+                            <text x="90" y="66" class="sensor-label">PIR 1 � PC7</text>
+                            <text x="210" y="190" class="room-title" text-anchor="middle">ROOM 1</text>
+                            <text id="room1-status-text" x="210" y="216" class="room-status" text-anchor="middle">CLEAR</text>
+                        </g>
+
+                        <!-- ROOM 2 Interactive Zone -->
+                        <g id="zone-room2" class="room-zone" data-zone="pir2" tabindex="0" role="button" aria-label="Room 2 PIR 2 Sensor">
+                            <rect id="room2-bg" class="room-bg" x="385" y="45" width="330" height="310" rx="4" />
+                            <!-- PIR 2 Detection Cone -->
+                            <path id="pir2-cone" class="pir-cone" d="M 698 62 L 625 320 A 265 265 0 0 1 440 115 Z" fill="url(#pir2-grad)" />
+                            <!-- PIR 2 Hardware Sensor Icon -->
+                            <g class="sensor-node" transform="translate(698, 62)">
+                                <circle class="sensor-ring" r="16" />
+                                <circle class="sensor-core" r="7" />
+                            </g>
+                            <text x="670" y="66" class="sensor-label" text-anchor="end">PIR 2 � PC0</text>
+                            <text x="550" y="190" class="room-title" text-anchor="middle">ROOM 2</text>
+                            <text id="room2-status-text" x="550" y="216" class="room-status" text-anchor="middle">CLEAR</text>
+                        </g>
+
+                        <!-- Architectural Outer Walls -->
+                        <rect x="40" y="40" width="680" height="320" rx="8" fill="none" stroke="#475569" stroke-width="8" />
+
+                        <!-- Dividing Wall between Room 1 and Room 2 (with doorway opening y=155..245) -->
+                        <line x1="380" y1="40" x2="380" y2="155" stroke="#475569" stroke-width="8" stroke-linecap="square" />
+                        <line x1="380" y1="245" x2="380" y2="360" stroke="#475569" stroke-width="8" stroke-linecap="square" />
+
+                        <!-- INTER-ROOM DOOR + MAGNETIC REED SWITCH (PA0) -->
+                        <g id="zone-door" class="door-zone" data-zone="door" tabindex="0" role="button" aria-label="Inter-Room Door Reed Switch">
+                            <!-- Invisible generous click hitbox -->
+                            <rect x="348" y="142" width="128" height="118" fill="transparent" />
+
+                            <!-- Door Swing Arc Guide -->
+                            <path class="door-arc" d="M 380 245 A 90 90 0 0 0 470 155" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="5 5" />
+
+                            <!-- Doorway Threshold Highlight -->
+                            <line id="door-threshold" class="door-threshold" x1="380" y1="155" x2="380" y2="245" stroke="#22c55e" stroke-width="4" stroke-dasharray="4 4" />
+
+                            <!-- Fixed Reed Switch Contact on Frame -->
+                            <rect id="reed-frame" class="reed-block" x="372" y="242" width="16" height="8" rx="2" />
+
+                            <!-- Hinged Door Leaf (pivots cleanly at 380, 155) -->
+                            <g transform="translate(380, 155)">
+                                <g id="door-pivot" class="door-pivot">
+                                    <rect id="door-leaf" class="door-leaf" x="-5" y="0" width="10" height="90" rx="3" />
+                                    <!-- Moving Magnet Mounted on Door Leaf -->
+                                    <rect id="reed-magnet" class="reed-block" x="-6" y="78" width="12" height="8" rx="2" />
+                                    <!-- Door Handle -->
+                                    <circle cx="0" cy="70" r="3" fill="#0f172a" />
+                                </g>
+                                <!-- Hinge Pin -->
+                                <circle cx="0" cy="0" r="5" fill="#94a3b8" />
+                            </g>
+
+                            <!-- Door Badge Label -->
+                            <g transform="translate(380, 315)">
+                                <rect x="-76" y="-20" width="152" height="36" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1.5" />
+                                <text x="0" y="-5" class="door-label-title" text-anchor="middle">DOOR REED � PA0</text>
+                                <text id="door-status-text" x="0" y="10" class="door-label-state" text-anchor="middle">CLOSED (0)</text>
+                            </g>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Floor Plan Sensor Legend -->
+                <div class="floorplan-legend">
+                    <div class="legend-item">
+                        <span class="legend-swatch swatch-clear"></span> Clear / Closed
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-swatch swatch-active"></span> Activity (Disarmed)
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-swatch swatch-breach"></span> Alarm Breach (Armed)
+                    </div>
+                    <div class="legend-item legend-meta">
+                        Last sync: <strong id="last-sync-time">�</strong>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Sidebar Controls -->
+            <aside class="sidebar">
+                <!-- Arm / Disarm Control Card -->
+                <section class="card control-card">
+                    <div class="card-header compact">
+                        <h2>Alarm Control</h2>
+                        <span id="sync-indicator" class="sync-tag hidden">Syncing with STM32�</span>
+                    </div>
+
+                    <div class="arm-buttons">
+                        <button id="btn-arm" class="btn btn-arm" type="button">
+                            <span class="btn-dot yellow"></span>
+                            ARM SYSTEM
+                        </button>
+                        <button id="btn-disarm" class="btn btn-disarm" type="button">
+                            <span class="btn-dot green"></span>
+                            DISARM SYSTEM
+                        </button>
+                    </div>
+                    <p class="helper-text">
+                        Commands update target state and drive physical LEDs on the STM32 board during the next ESP-01 sync cycle.
+                    </p>
+                </section>
+
+                <!-- Physical PCB LED Mirror -->
+                <section class="card leds-card">
+                    <div class="card-header compact">
+                        <h2>PCB Status LEDs</h2>
+                        <span class="pin-badge">GPIO Output</span>
+                    </div>
+
+                    <div class="led-grid">
+                        <!-- D2 Yellow LED -->
+                        <div class="led-item">
+                            <div id="led-d2-bulb" class="led-bulb yellow off" aria-label="Yellow LED D2"></div>
+                            <div class="led-meta">
+                                <strong>D2 � Yellow</strong>
+                                <span class="pin-code">Pin PA7 (Armed)</span>
+                                <span id="led-d2-state" class="led-state-text">OFF � LOW (0V)</span>
+                            </div>
+                        </div>
+
+                        <!-- D3 Green LED -->
+                        <div class="led-item">
+                            <div id="led-d3-bulb" class="led-bulb green on" aria-label="Green LED D3"></div>
+                            <div class="led-meta">
+                                <strong>D3 � Green</strong>
+                                <span class="pin-code">Pin PA6 (Disarmed)</span>
+                                <span id="led-d3-state" class="led-state-text">ON � HIGH (3.3V)</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Sensor Quick Readout Card -->
+                <section class="card sensors-card">
+                    <div class="card-header compact">
+                        <h2>Live Sensor Inputs</h2>
+                        <span class="pin-badge">GPIO Input</span>
+                    </div>
+
+                    <ul class="sensor-list">
+                        <li>
+                            <div>
+                                <strong>PIR 1 (Room 1)</strong>
+                                <span class="pin-code">PC7</span>
+                            </div>
+                            <span id="pill-pir1" class="sensor-pill clear">0 � CLEAR</span>
+                        </li>
+                        <li>
+                            <div>
+                                <strong>PIR 2 (Room 2)</strong>
+                                <span class="pin-code">PC0</span>
+                            </div>
+                            <span id="pill-pir2" class="sensor-pill clear">0 � CLEAR</span>
+                        </li>
+                        <li>
+                            <div>
+                                <strong>Door Reed Switch</strong>
+                                <span class="pin-code">PA0 (Pull-up)</span>
+                            </div>
+                            <span id="pill-door" class="sensor-pill clear">0 � CLOSED</span>
+                        </li>
+                    </ul>
+                </section>
+
+                <!-- Built-in Hardware Simulator (Demo Mode Only) -->
+                <section id="simulator-card" class="card simulator-card">
+                    <div class="card-header compact">
+                        <h2>Hardware Simulator</h2>
+                        <span class="demo-tag">MOCK STM32</span>
+                    </div>
+                    <p class="helper-text">
+                        Trigger physical sensor states without a connected board.
+                    </p>
+                    <div class="sim-grid">
+                        <button id="sim-pir1" class="btn btn-sim" type="button">Trigger PIR 1 (3.5s)</button>
+                        <button id="sim-pir2" class="btn btn-sim" type="button">Trigger PIR 2 (3.5s)</button>
+                        <button id="sim-door" class="btn btn-sim" type="button">Toggle Door (Open/Close)</button>
+                        <button id="sim-offline" class="btn btn-sim btn-sim-muted" type="button">Simulate STM32 Offline</button>
+                    </div>
+                </section>
+            </aside>
+
+            <!-- Event History Log -->
+            <section class="card log-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Event &amp; Alarm Log</h2>
+                        <p class="card-subtitle">Chronological record of sensor triggers, arming events, and security breaches.</p>
+                    </div>
+                    <div class="log-actions">
+                        <span id="event-count" class="count-badge">0 events</span>
+                        <button id="btn-clear-log" class="btn btn-ghost btn-sm" type="button">Clear Log</button>
+                    </div>
+                </div>
+
+                <div class="log-container">
+                    <ul id="event-log-list" class="event-log-list">
+                        <li class="log-empty">No events recorded yet.</li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Live Backend Configuration Modal -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="settings-title">Live Hardware Backend Settings</h2>
+                <button id="btn-close-settings" class="icon-btn" type="button" aria-label="Close settings">&times;</button>
+            </div>
+            <form id="settings-form" class="modal-body">
+                <div class="form-group">
+                    <label for="input-api-url">Backend Base URL (HTTPS)</label>
+                    <input id="input-api-url"
+                           type="url"
+                           placeholder="https://your-username.pythonanywhere.com"
+                           autocomplete="off" />
+                    <small>Flask relay server exposing <code>/api/state</code> and <code>/api/mode</code>.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="input-api-pin">Control Panel PIN / Token (Optional)</label>
+                    <input id="input-api-pin"
+                           type="password"
+                           placeholder="Sent in X-Panel-Pin header"
+                           autocomplete="off" />
+                    <small>Stored locally in your browser (<code>localStorage</code>) � never committed to GitHub.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="input-poll-ms">Polling Interval (ms)</label>
+                    <input id="input-poll-ms"
+                           type="number"
+                           min="500"
+                           max="10000"
+                           step="250"
+                           value="1500" />
+                </div>
+
+                <div class="modal-footer">
+                    <button id="btn-cancel-settings" class="btn btn-ghost" type="button">Cancel</button>
+                    <button class="btn btn-primary" type="submit">Save &amp; Connect</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts loaded sequentially (zero build step; works locally & on Netlify) -->
+    <script src="mockEngine.js"></script>
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Python & Backend secrets
+backend/.env
+backend/alarm.db
+backend/__pycache__/
+backend/venv/
+*.pyc
+
+# STM32 secrets & heavy build artifacts
+firmware/Core/Inc/secrets.h
+firmware/Debug/
+firmware/Release/
+firmware/Drivers/
+firmware/Middlewares/
+*.elf
+*.bin
+*.hex
+*.map
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.vs/

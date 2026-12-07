@@ -8,8 +8,8 @@
   const STORAGE_KEY = "smart_home_alarm_config_v1";
 
   const defaultConfig = {
-    mode: "demo",       // "demo" | "live"
-    apiBaseUrl: "https://ratis.pythonanywhere.com](https://ratis.pythonanywhere.com",     // e.g. "https://username.pythonanywhere.com"
+    mode: "live",       // "demo" | "live"
+    apiBaseUrl: "https://ratis.pythonanywhere.com",     // e.g. "https://username.pythonanywhere.com"
     apiPin: "",         // Optional X-Panel-Pin header
     pollIntervalMs: 1500
   };

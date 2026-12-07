@@ -9,7 +9,7 @@
 
   const defaultConfig = {
     mode: "demo",       // "demo" | "live"
-    apiBaseUrl: "",     // e.g. "https://username.pythonanywhere.com"
+    apiBaseUrl: "https://ratis.pythonanywhere.com](https://ratis.pythonanywhere.com",     // e.g. "https://username.pythonanywhere.com"
     apiPin: "",         // Optional X-Panel-Pin header
     pollIntervalMs: 1500
   };
